@@ -1,0 +1,12 @@
+# 数据与产物（绝不入库）
+real_rag.db
+real_rag.db-*
+df_cache.json
+chat_stream.log
+*.log
+models/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
