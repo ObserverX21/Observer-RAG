@@ -19,7 +19,6 @@ import sqlite_vec
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
 import config
-import desktop
 import search
 import server
 from config import (BGE_PATH, BGE_RERANK_PATH, DB_PATH, DF_CACHE_PATH,
@@ -357,8 +356,6 @@ def _ask_locked(query, history, is_mobile=False):
     cited = set(re.findall(r"\[(\d+)\]", answer))
     bogus = cited - valid_ids          # 召回集为空时，任何引用都算越界
     ok_ids = [cid for cid in final_ids if str(cid) in cited]
-    if desktop.WAVE_ENABLED and final_ids:
-        threading.Thread(target=desktop.update_wave, args=(final_ids,), daemon=True).start()
 
     _STATS["n"] += 1
     _footer(time.time() - t_round, t_search, t_rerank, t_gen, ok_ids, bogus, len(final_ids))
@@ -449,7 +446,7 @@ def run_round(text):
 def main():
     global history, global_state
     server.start_api_server(ask, save_to_db, global_state, history, CHAT_LOCK)
-    print(" !save 存一句 · !save full 存整轮 · !wave 波形 · !sticky 便签")
+    print(" !save 存一句 · !save full 存整轮 · exit 退出")
     print(_RULE + "\n")
 
     while True:
@@ -489,18 +486,6 @@ def main():
                 run_round(long_text)
             finally:
                 os.remove(temp_path)
-            continue
-
-        if q == "!wave":
-            desktop.WAVE_ENABLED = not desktop.WAVE_ENABLED
-            status = "开启" if desktop.WAVE_ENABLED else "关闭"
-            print(f"[系统] 心电图模式已{status}")
-            continue
-
-        if q == "!sticky":
-            desktop.STICKY_ENABLED = not desktop.STICKY_ENABLED
-            status = "开启" if desktop.STICKY_ENABLED else "关闭"
-            print(f"[系统] 桌面便签流已{status}")
             continue
 
         if q == "!save":

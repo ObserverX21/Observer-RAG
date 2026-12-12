@@ -8,7 +8,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import config
-import desktop
 from config import API_PORT, API_TOKEN, JOB_TTL, MAX_BODY
 
 JOBS = {}
@@ -47,9 +46,6 @@ def _new_job():
 def _run_job(jid, text):
     """后台跑一整轮问答；结果写进 JOBS，客户端来取。"""
     try:
-        # 收到 query：立刻翻译并建黄便签（与模型推理并行）
-        if desktop.STICKY_ENABLED:
-            threading.Thread(target=desktop.query_note_pipeline, args=(text,), daemon=True).start()
 
         ans = _DEP["ask"](text, _DEP["history"], is_mobile=True)
         if not ans or not ans.strip():
@@ -61,8 +57,6 @@ def _run_job(jid, text):
         with _DEP["chat_lock"]:
             _DEP["history"].append({"role": "user", "content": text})
             _DEP["history"].append({"role": "assistant", "content": ans})
-        if desktop.STICKY_ENABLED:
-            threading.Thread(target=desktop.answer_note_pipeline, args=(ans,), daemon=True).start()
         with JOBS_LOCK:
             JOBS[jid] = {"status": "done", "answer": ans, "t": time.time()}
     except Exception as e:
@@ -172,8 +166,6 @@ class RAGHandler(BaseHTTPRequestHandler):
 
             # 同步模式（curl 自测用）：请求里带 "sync": true
             if data.get("sync"):
-                if desktop.STICKY_ENABLED:
-                    threading.Thread(target=desktop.query_note_pipeline, args=(text,), daemon=True).start()
                 ans = _DEP["ask"](text, _DEP["history"], is_mobile=True)
                 if not ans or not ans.strip():
                     self._send_json(500, {"error": "api_returned_empty"})
@@ -183,8 +175,6 @@ class RAGHandler(BaseHTTPRequestHandler):
                 with _DEP["chat_lock"]:
                     _DEP["history"].append({"role": "user", "content": text})
                     _DEP["history"].append({"role": "assistant", "content": ans})
-                if desktop.STICKY_ENABLED:
-                    threading.Thread(target=desktop.answer_note_pipeline, args=(ans,), daemon=True).start()
                 self._send_json(200, {"answer": ans})
                 return
 
